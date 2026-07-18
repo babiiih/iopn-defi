@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IOPN DeFi — IFN Token Dashboard</title>
+<script src="https://unpkg.com/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-0:#050510;--bg-1:#0a0a1a;--bg-2:#111128;--bg-3:#161636;--bg-4:#1c1c42;
+  --border:#2a2a5a;--border-focus:#6c5ce7;
+  --t1:#eee8ff;--t2:#9999cc;--t3:#666699;--t4:#444466;
+  --accent:#7c6cf7;--accent2:#a855f7;--accent-dark:#5a4bd6;
+  --glow:rgba(124,108,247,0.35);
+  --green:#00d4aa;--green-bg:rgba(0,212,170,0.12);
+  --orange:#ffa502;--orange-bg:rgba(255,165,2,0.12);
+  --red:#ff4757;--red-bg:rgba(255,71,87,0.12);
+  --grad:linear-gradient(135deg,#6c5ce7 0%,#a855f7 50%,#6c5ce7 100%);
+  --grad-sub:linear-gradient(135deg,rgba(108,92,231,0.08),rgba(168,85,247,0.04));
+  --shadow:0 4px 24px rgba(0,0,0,0.5);
+  --shadow-lg:0 8px 48px rgba(0,0,0,0.6);
+  --r:12px;--r-sm:8px;--r-lg:16px;
+  --ease:cubic-bezier(.4,0,.2,1);
+}
+html{font-size:16px;scroll-behavior:smooth}
+body{
+  font-family:'Inter',system-ui,-apple-system,sans-serif;
+  background:var(--bg-0);color:var(--t1);min-height:100vh;line-height:1.6;
+  overflow-x:hidden;
+}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse at 15% 10%,rgba(108,92,231,.06) 0%,transparent 50%),
+             radial-gradient(ellipse at 85% 90%,rgba(168,85,247,.04) 0%,transparent 50%);
+}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:var(--bg-0)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+
+/* ---- Animations ---- */
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes slideIn{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes slideOut{to{transform:translateX(120%);opacity:0}}
+@keyframes scaleIn{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes glow{0%,100%{box-shadow:0 0 8px var(--glow)}50%{box-shadow:0 0 24px var(--glow),0 0 48px rgba(108,92,231,.12)}}
+
+/* ---- Layout ---- */
+.wrap{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+
+/* ---- Header ---- */
+.hdr{
+  background:rgba(10,10,26,.92);backdrop-filter:blur(24px);
+  border-bottom:1px solid var(--border);padding:0 24px;height:60px;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;
+}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;cursor:pointer}
+.logo-ico{
+  width:34px;height:34px;border-radius:10px;background:var(--grad);
+  display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;
+  letter-spacing:-.5px;
+}
+.logo-txt{font-size:17px;font-weight:700;letter-spacing:-.3px}
+.logo-txt b{background:var(--grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hdr-r{display:flex;align-items:center;gap:12px}
+.net-badge{
+  display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;
+  background:rgba(108,92,231,.08);border:1px solid rgba(108,92,231,.18);
+  font-size:11px;color:var(--accent);font-weight:600;
+}
+.net-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+
+/* ---- Buttons ---- */
+.btn{
+  padding:10px 20px;border-radius:var(--r-sm);border:none;font-family:inherit;
+  font-size:13px;font-weight:600;cursor:pointer;transition:all .25s var(--ease);
+  display:inline-flex;align-items:center;gap:8px;white-space:nowrap;
+}
+.btn-p{background:var(--grad);color:#fff;box-shadow:0 2px 12px rgba(108,92,231,.25)}
+.btn-p:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(108,92,231,.35)}
+.btn-p:active{transform:translateY(0)}
+.btn-s{background:var(--bg-3);color:var(--t1);border:1px solid var(--border)}
+.btn-s:hover{border-color:var(--accent);background:var(--bg-4)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important}
+.spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:inline-block}
+
+/* ---- Main ---- */
+main{flex:1;padding:24px;max-width:1280px;width:100%;margin:0 auto}
+
+/* ---- Tabs ---- */
+.tabs{
+  display:flex;gap:3px;background:var(--bg-2);padding:3px;border-radius:var(--r);
+  margin-bottom:24px;overflow-x:auto;border:1px solid var(--border);
+  -webkit-overflow-scrolling:touch;
+}
+.tab{
+  padding:9px 18px;border-radius:var(--r-sm);border:none;background:transparent;
+  color:var(--t2);font-size:13px;font-weight:500;cursor:pointer;
+  transition:all .2s var(--ease);white-space:nowrap;font-family:inherit;
+}
+.tab:hover{color:var(--t1);background:rgba(108,92,231,.06)}
+.tab.on{color:#fff;background:var(--accent);box-shadow:0 2px 10px rgba(108,92,231,.3)}
+.tab .ico{margin-right:5px}
+
+/* ---- Cards ---- */
+.card{
+  background:var(--bg-3);border:1px solid var(--border);
+  border-radius:var(--r-lg);padding:24px;transition:all .25s var(--ease);
+  animation:fadeUp .35s ease;
+}
+.card:hover{border-color:rgba(108,92,231,.25)}
+.card-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.card-t{font-size:17px;font-weight:700}
+.card-st{font-size:12px;color:var(--t2);margin-top:2px}
+
+/* ---- Grid ---- */
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:900px){.g4{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}}
+@media(max-width:520px){.g4,.g3{grid-template-columns:1fr}}
+
+/* ---- Stat Card ---- */
+.sc{
+  background:var(--bg-3);border:1px solid var(--border);border-radius:var(--r);
+  padding:18px;transition:all .25s var(--ease);position:relative;overflow:hidden;
+}
+.sc::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--grad);opacity:0;transition:.25s}
+.sc:hover::before{opacity:1}
+.sc:hover{border-color:rgba(108,92,231,.25);transform:translateY(-2px)}
+.sc-ico{
+  width:38px;height:38px;border-radius:10px;display:grid;place-items:center;
+  font-size:18px;margin-bottom:10px;
+}
+.sc-l{font-size:11px;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.sc-v{font-size:22px;font-weight:700;line-height:1.2}
+
+/* ---- Forms ---- */
+.fg{margin-bottom:14px}
+.fg-l{display:block;font-size:12px;color:var(--t2);margin-bottom:5px;font-weight:500}
+.fi{
+  width:100%;padding:11px 14px;border-radius:var(--r-sm);
+  background:var(--bg-1);border:1px solid var(--border);
+  color:var(--t1);font-size:14px;transition:all .2s;font-family:inherit;
+}
+.fi:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(108,92,231,.12)}
+.fi::placeholder{color:var(--t4)}
+.fi-row{display:flex;gap:8px}
+.fi-row .fi{flex:1}
+.fi-hint{font-size:11px;color:var(--t3);margin-top:3px}
+
+/* ---- Swap ---- */
+.swap-wrap{max-width:460px;margin:0 auto}
+.swap-b{
+  background:var(--bg-2);border:1px solid var(--border);border-radius:var(--r);
+  padding:14px;margin-bottom:2px;transition:.2s;
+}
+.swap-b:hover{border-color:rgba(108,92,231,.18)}
+.swap-b-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.swap-b-l{font-size:12px;color:var(--t2)}
+.swap-b-bal{font-size:12px;color:var(--t2);cursor:pointer}
+.swap-b-bal:hover{color:var(--accent)}
+.swap-r{display:flex;align-items:center;gap:10px}
+.swap-inp{
+  flex:1;background:none;border:none;color:var(--t1);font-size:22px;
+  font-weight:600;outline:none;font-family:inherit;
+}
+.swap-inp::placeholder{color:var(--t4)}
+.swap-tok{
+  display:flex;align-items:center;gap:5px;padding:7px 12px;border-radius:18px;
+  background:var(--bg-3);border:1px solid var(--border);color:var(--t1);
+  font-size:13px;font-weight:600;cursor:pointer;transition:.2s;white-space:nowrap;
+}
+.swap-tok:hover{border-color:var(--accent)}
+.swap-arr{
+  display:flex;justify-content:center;position:relative;height:0;z-index:2;margin:-10px 0;
+}
+.swap-arr-b{
+  width:34px;height:34px;border-radius:8px;background:var(--bg-3);
+  border:3px solid var(--bg-1);display:grid;place-items:center;
+  cursor:pointer;transition:.3s;color:var(--t2);font-size:16px;
+}
+.swap-arr-b:hover{color:var(--accent);transform:rotate(180deg);border-color:var(--accent)}
+.swap-info{
+  margin-top:14px;padding:10px 14px;background:rgba(108,92,231,.04);
+  border-radius:var(--r-sm);font-size:12px;color:var(--t2);
+}
+.si-r{display:flex;justify-content:space-between;padding:3px 0}
+
+/* ---- Stake ---- */
+.stake-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px}
+.stake-box{text-align:center;padding:14px;background:var(--bg-2);border-radius:var(--r-sm)}
+.stake-box .v{font-size:19px;font-weight:700;color:var(--accent)}
+.stake-box .l{font-size:10px;color:var(--t2);text-transform:uppercase;margin-top:3px;letter-spacing:.3px}
+
+/* ---- LP ---- */
+.lp-pair{
+  display:flex;align-items:center;gap:10px;padding:14px;
+  background:var(--grad-sub);border-radius:var(--r-sm);
+  margin-bottom:18px;border:1px solid rgba(108,92,231,.08);
+}
+.lp-icos{display:flex;align-items:center}
+.lp-ico{
+  width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+  font-size:12px;font-weight:700;color:#fff;
+}
+.lp-ico.eth{background:linear-gradient(135deg,#627eea,#3b5998)}
+.lp-ico.mra{background:var(--grad);margin-left:-6px}
+.lp-name{font-weight:600;font-size:14px}
+.lp-desc{font-size:11px;color:var(--t2)}
+
+/* ---- Portfolio ---- */
+.port-total{text-align:center;margin-bottom:20px}
+.port-total .l{font-size:12px;color:var(--t2);margin-bottom:2px}
+.port-total .v{font-size:34px;font-weight:800}
+.alloc-bar{display:flex;gap:3px;height:8px;border-radius:4px;overflow:hidden;margin:10px 0}
+.alloc-seg{height:100%;border-radius:4px;transition:.3s}
+.alloc-leg{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.alloc-leg-i{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--t2)}
+.alloc-leg-dot{width:8px;height:8px;border-radius:50%}
+.port-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 0;border-bottom:1px solid rgba(42,42,90,.25);
+}
+.port-row:last-child{border-bottom:none}
+.port-l{display:flex;align-items:center;gap:10px}
+.port-ico{
+  width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  font-weight:700;font-size:13px;
+}
+.port-n{font-weight:600;font-size:13px}
+.port-s{font-size:11px;color:var(--t2)}
+.port-r{text-align:right}
+.port-v{font-weight:600;font-size:13px}
+.port-amt{font-size:11px;color:var(--t2)}
+
+/* ---- Table ---- */
+.tx-tbl{width:100%;border-collapse:collapse}
+.tx-tbl th{
+  text-align:left;padding:10px 14px;font-size:11px;color:var(--t2);
+  text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border);font-weight:600;
+}
+.tx-tbl td{padding:10px 14px;font-size:12px;border-bottom:1px solid rgba(42,42,90,.2);color:var(--t1)}
+.tx-tbl tr:hover td{background:rgba(108,92,231,.02)}
+.tx-hash{font-family:'Courier New',monospace;color:var(--accent);font-size:11px;text-decoration:none}
+.tx-hash:hover{text-decoration:underline}
+.tx-tag{
+  display:inline-block;padding:2px 7px;border-radius:4px;
+  font-size:10px;font-weight:600;text-transform:uppercase;
+}
+.tx-tag.transfer{background:rgba(108,92,231,.12);color:var(--accent)}
+.tx-tag.approve{background:var(--green-bg);color:var(--green)}
+.tx-tag.swap{background:var(--orange-bg);color:var(--orange)}
+.tx-tag.stake{background:rgba(0,212,170,.12);color:#00d4aa}
+.tx-tag.unstake{background:var(--red-bg);color:var(--red)}
+.tx-tag.lp{background:rgba(168,85,247,.12);color:#a855f7}
+
+/* ---- Toast ---- */
+.toast-c{position:fixed;top:72px;right:20px;z-index:1000;display:flex;flex-direction:column;gap:6px}
+.toast{
+  padding:12px 16px;border-radius:var(--r-sm);background:var(--bg-3);
+  border:1px solid var(--border);box-shadow:var(--shadow-lg);
+  min-width:300px;max-width:400px;animation:slideIn .3s ease;
+  display:flex;align-items:flex-start;gap:10px;font-size:12px;
+}
+.toast.ok{border-color:var(--green)}.toast.err{border-color:var(--red)}.toast.info{border-color:var(--accent)}
+.toast .ti{font-size:16px;flex-shrink:0;margin-top:1px}
+.toast .tb{flex:1}
+.toast .tt{font-weight:600;margin-bottom:1px}
+.toast .tm{color:var(--t2)}
+.toast .tc{background:none;border:none;color:var(--t3);cursor:pointer;font-size:14px;padding:0;margin-left:6px;flex-shrink:0}
+.toast .tc:hover{color:var(--t1)}
+
+/* ---- Modal ---- */
+.modal-o{
+  position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);
+  display:grid;place-items:center;z-index:200;opacity:0;pointer-events:none;transition:.25s;
+}
+.modal-o.on{opacity:1;pointer-events:auto}
+.modal{
+  background:var(--bg-3);border:1px solid var(--border);border-radius:var(--r-lg);
+  padding:24px;max-width:460px;width:92%;transform:scale(.95);transition:.25s;
+  max-height:80vh;overflow-y:auto;
+}
+.modal-o.on .modal{transform:scale(1)}
+.modal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.modal-t{font-size:17px;font-weight:700}
+.modal-x{
+  width:30px;height:30px;border-radius:8px;background:var(--bg-2);
+  border:1px solid var(--border);color:var(--t2);cursor:pointer;
+  display:grid;place-items:center;transition:.2s;font-size:14px;
+}
+.modal-x:hover{border-color:var(--red);color:var(--red)}
+
+/* ---- Empty ---- */
+.empty{text-align:center;padding:40px 20px;color:var(--t2)}
+.empty .ei{font-size:42px;margin-bottom:12px;opacity:.4}
+.empty .et{font-size:13px}
+
+/* ---- Section ---- */
+.sec{display:none;animation:fadeUp .35s ease}
+.sec.on{display:block}
+
+/* ---- Badge ---- */
+.badge{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 8px;
+  border-radius:4px;font-size:10px;font-weight:600;
+}
+.badge-ok{background:var(--green-bg);color:var(--green)}
+.badge-warn{background:var(--orange-bg);color:var(--orange)}
+.badge-info{background:rgba(108,92,231,.1);color:var(--accent)}
+
+/* ---- Divider ---- */
+.div{height:1px;background:var(--border);margin:18px 0}
+
+/* ---- Info Box ---- */
+.info-box{
+  padding:10px 14px;background:rgba(108,92,231,.04);
+  border-radius:var(--r-sm);border:1px solid rgba(108,92,231,.08);
+  margin-top:14px;
+}
+.info-box .ib-t{font-size:11px;color:var(--accent);font-weight:600;margin-bottom:3px}
+.info-box .ib-b{font-size:10px;color:var(--t2);line-height:1.5}
+
+/* ---- Responsive ---- */
+@media(max-width:640px){
+  .hdr{padding:0 14px;height:54px}
+  main{padding:14px}
+  .tab{padding:7px 12px;font-size:12px}
+  .sc-v{font-size:18px}
+  .swap-inp{font-size:18px}
+  .toast{min-width:auto;max-width:calc(100vw - 40px)}
+  .stake-grid{grid-template-columns:1fr}
+  .g3{grid-template-columns:1fr}
+  .port-total .v{font-size:26px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ===== HEADER ===== -->
+<header class="hdr">
+  <div class="logo">
+    <div class="logo-ico">IO</div>
+    <div class="logo-txt">IOPN <b>DeFi</b></div>
+  </div>
+  <div class="hdr-r">
+    <div class="net-badge"><span class="net-dot"></span>IOPN Testnet · 984</div>
+    <button class="btn btn-p" id="connBtn" onclick="connectWallet()">
+      <span id="connTxt">Connect Wallet</span>
+    </button>
+  </div>
+</header>
+
+<!-- Toasts -->
+<div class="toast-c" id="toastBox"></div>
+
+<!-- ===== MAIN ===== -->
+<main>
+  <!-- Tabs -->
+  <nav class="tabs" id="tabs">
+    <button class="tab on" data-t="dash"><span class="ico">📊</span>Dashboard</button>
+    <button class="tab" data-t="send"><span class="ico">📤</span>Transfer</button>
+    <button class="tab" data-t="appr"><span class="ico">✅</span>Approve</button>
+    <button class="tab" data-t="swap"><span class="ico">🔄</span>Swap</button>
+    <button class="tab" data-t="stake"><span class="ico">🥩</span>Staking</button>
+    <button class="tab" data-t="lp"><span class="ico">💧</span>Liquidity</button>
+    <button class="tab" data-t="port"><span class="ico">💼</span>Portfolio</button>
+    <button class="tab" data-t="hist"><span class="ico">📜</span>History</button>
+  </nav>
+
+  <!-- ==================== DASHBOARD ==================== -->
+  <section class="sec on" id="s-dash">
+    <div class="g4">
+      <div class="sc">
+        <div class="sc-ico" style="background:rgba(108,92,231,.1);color:var(--accent)">🪙</div>
+        <div class="sc-l">IFN Balance</div>
+        <div class="sc-v" id="dBal">—</div>
+      </div>
+      <div class="sc">
+        <div class="sc-ico" style="background:rgba(0,212,170,.1);color:var(--green)">💰</div>
+        <div class="sc-l">IOPN Balance</div>
+        <div class="sc-v" id="dEth">—</div>
+      </div>
+      <div class="sc">
+        <div class="sc-ico" style="background:rgba(255,165,2,.1);color:var(--orange)">📈</div>
+        <div class="sc-l">Total Supply</div>
+        <div class="sc-v" id="dSupply">—</div>
+      </div>
+      <div class="sc">
+        <div class="sc-ico" style="background:rgba(168,85,247,.1);color:#a855f7">🔗</div>
+        <div class="sc-l">Chain ID</div>
+        <div class="sc-v">984</div>
+      </div>
+    </div>
+    <div class="g2">
+      <div class="card">
+        <div class="card-h">
+          <div><div class="card-t">Token Information</div><div class="card-st">IFN on IOPN Testnet</div></div>
+          <span class="badge badge-ok">● Live</span>
+        </div>
+        <div id="tokInfo">
+          <div class="si-r" style="padding:7px 0;border-bottom:1px solid rgba(42,42,90,.25)"><span style="color:var(--t2)">Name</span><span style="font-weight:600">IFN</span></div>
+          <div class="si-r" style="padding:7px 0;border-bottom:1px solid rgba(42,42,90,.25)"><span style="color:var(--t2)">Symbol</span><span style="font-weight:600">IFN</span></div>
+          <div class="si-r" style="padding:7px 0;border-bottom:1px solid rgba(42,42,90,.25)"><span style="color:var(--t2)">Decimals</span><span style="font-weight:600">18</span></div>
+          <div class="si-r" style="padding:7px 0;border-bottom:1px solid rgba(42,42,90,.25)"><span style="color:var(--t2)">Total Supply</span><span style="font-weight:600" id="tSupply">—</span></div>
+          <div class="si-r" style="padding:7px 0;border-bottom:1px solid rgba(42,42,90,.25)"><span style="color:var(--t2)">Your Balance</span><span style="font-weight:600" id="tBal">—</span></div>
+          <div class="si-r" style="padding:7px 0"><span style="color:var(--t2)">Contract</span><a style="font-family:monospace;font-size:11px;color:var(--accent);text-decoration:none" id="tAddr" href="#" target="_blank">0xaDb8…685a</a></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h">
+          <div><div class="card-t">Wallet</div><div class="card-st">Account details</div></div>
+        </div>
+        <div id="walInfo">
+          <div class="empty" style="padding:20px">
+            <div class="ei">🔗</div>
+            <div class="et">Connect your wallet to get started</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TRANSFER ==================== -->
+  <section class="sec" id="s-send">
+    <div class="card" style="max-width:540px;margin:0 auto">
+      <div class="card-h"><div><div class="card-t">Transfer IFN Tokens</div><div class="card-st">Send IFN to any address</div></div></div>
+      <form id="sendF" onsubmit="doSend(event)">
+        <div class="fg"><label class="fg-l">Recipient Address</label><input class="fi" id="sendTo" placeholder="0x…" required></div>
+        <div class="fg">
+          <label class="fg-l">Amount (MA)</label>
+          <div class="fi-row"><input class="fi" id="sendAmt" placeholder="0.0" required><button class="btn btn-s" type="button" style="padding:6px 12px;font-size:12px" onclick="maxSend()">MAX</button></div>
+          <div class="fi-hint">Balance: <span id="sendBal">—</span> MA</div>
+        </div>
+        <button class="btn btn-p" type="submit" id="sendBtn" style="width:100%;padding:13px;font-size:15px">Send Tokens</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== APPROVE ==================== -->
+  <section class="sec" id="s-appr">
+    <div class="card" style="max-width:540px;margin:0 auto">
+      <div class="card-h"><div><div class="card-t">Approve & TransferFrom</div><div class="card-st">Approve a spender, then execute transferFrom</div></div></div>
+      <h3 style="font-size:14px;font-weight:600;margin-bottom:14px;color:var(--accent)">① Approve Spender</h3>
+      <form id="apprF" onsubmit="doApprove(event)">
+        <div class="fg"><label class="fg-l">Spender Address</label><input class="fi" id="apprSpender" placeholder="0x…" required></div>
+        <div class="fg">
+          <label class="fg-l">Amount (MA)</label>
+          <div class="fi-row"><input class="fi" id="apprAmt" placeholder="0.0" required><button class="btn btn-s" type="button" style="padding:6px 12px;font-size:12px" onclick="unlimAppr()">MAX</button></div>
+        </div>
+        <button class="btn btn-p" type="submit" id="apprBtn" style="width:100%">Approve</button>
+      </form>
+      <div class="div"></div>
+      <h3 style="font-size:14px;font-weight:600;margin-bottom:14px;color:var(--accent)">② TransferFrom</h3>
+      <form id="tfF" onsubmit="doTF(event)">
+        <div class="fg"><label class="fg-l">From (Owner)</label><input class="fi" id="tfFrom" placeholder="0x…" required></div>
+        <div class="fg"><label class="fg-l">To (Recipient)</label><input class="fi" id="tfTo" placeholder="0x…" required></div>
+        <div class="fg"><label class="fg-l">Amount (MA)</label><input class="fi" id="tfAmt" placeholder="0.0" required></div>
+        <button class="btn btn-p" type="submit" id="tfBtn" style="width:100%">Transfer From</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== SWAP ==================== -->
+  <section class="sec" id="s-swap">
+    <div class="swap-wrap">
+      <div class="card">
+        <div class="card-h"><div><div class="card-t">Swap</div><div class="card-st">Trade IOPN ↔ MA via constant-product AMM</div></div>
+          <button class="btn btn-s" style="padding:6px 10px;font-size:13px" onclick="refreshSwap()" title="Refresh">⟳</button>
+        </div>
+        <div class="swap-b">
+          <div class="swap-b-h"><span class="swap-b-l">From</span><span class="swap-b-bal" id="swFBal" onclick="swMax()">Balance: —</span></div>
+          <div class="swap-r">
+            <input class="swap-inp" id="swIn" placeholder="0.0" oninput="calcSwap()">
+            <button class="swap-tok" id="swFTok" onclick="flipSwap()"><span style="font-size:16px">⟠</span> IOPN</button>
+          </div>
+        </div>
+        <div class="swap-arr"><button class="swap-arr-b" onclick="flipSwap()">↕</button></div>
+        <div class="swap-b">
+          <div class="swap-b-h"><span class="swap-b-l">To</span><span class="swap-b-bal" id="swTBal">Balance: —</span></div>
+          <div class="swap-r">
+            <input class="swap-inp" id="swOut" placeholder="0.0" readonly>
+            <button class="swap-tok" id="swTTok"><span style="font-size:16px">🪙</span> MA</button>
+          </div>
+        </div>
+        <div class="swap-info">
+          <div class="si-r"><span>Rate</span><span id="swRate">—</span></div>
+          <div class="si-r"><span>Price Impact</span><span id="swImpact" style="color:var(--green)">—</span></div>
+          <div class="si-r"><span>Slippage</span><span>0.5%</span></div>
+          <div class="si-r"><span>Fee</span><span>0.3%</span></div>
+        </div>
+        <button class="btn btn-p" id="swBtn" onclick="doSwap()" style="width:100%;margin-top:14px;padding:13px;font-size:15px">Swap</button>
+        <div class="info-box"><div class="ib-t">⚠ Local AMM Simulation</div><div class="ib-b">This swap uses a local constant-product AMM (x·y=k). Pool state is stored in your browser's localStorage. For production, deploy the AMM contract to IOPN testnet.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== STAKING ==================== -->
+  <section class="sec" id="s-stake">
+    <div class="card" style="max-width:640px;margin:0 auto">
+      <div class="card-h"><div><div class="card-t">IFN Staking</div><div class="card-st">Stake IFN to earn rewards</div></div><span class="badge badge-ok">APR 12%</span></div>
+      <div class="stake-grid">
+        <div class="stake-box"><div class="v" id="stkAmt">0.00</div><div class="l">Staked (MA)</div></div>
+        <div class="stake-box"><div class="v" id="stkRew">0.00</div><div class="l">Rewards (MA)</div></div>
+        <div class="stake-box"><div class="v" id="stkAvail">0.00</div><div class="l">Available (MA)</div></div>
+      </div>
+      <div class="g2" style="gap:14px">
+        <div>
+          <h3 style="font-size:13px;font-weight:600;margin-bottom:10px;color:var(--accent)">Stake</h3>
+          <form onsubmit="doStake(event)"><div class="fg"><input class="fi" id="stkIn" placeholder="Amount" required></div><button class="btn btn-p" type="submit" id="stkBtn" style="width:100%">Stake MA</button></form>
+        </div>
+        <div>
+          <h3 style="font-size:13px;font-weight:600;margin-bottom:10px;color:var(--accent)">Unstake</h3>
+          <form onsubmit="doUnstake(event)"><div class="fg"><input class="fi" id="unstkIn" placeholder="Amount" required></div><button class="btn btn-s" type="submit" id="unstkBtn" style="width:100%">Unstake MA</button></form>
+        </div>
+      </div>
+      <div class="div"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div style="font-size:12px;color:var(--t2)">Pending Rewards</div><div style="font-size:19px;font-weight:700;color:var(--green)" id="pendRew">0.00 MA</div></div>
+        <button class="btn btn-p" onclick="doClaim()" id="claimBtn">Claim Rewards</button>
+      </div>
+      <div class="info-box"><div class="ib-t">ℹ Local Staking</div><div class="ib-b">Staking state is stored locally. Rewards accrue at 12% APR based on time staked. For production, deploy the staking contract.</div></div>
+    </div>
+  </section>
+
+  <!-- ==================== LIQUIDITY ==================== -->
+  <section class="sec" id="s-lp">
+    <div class="card" style="max-width:560px;margin:0 auto">
+      <div class="card-h"><div><div class="card-t">Liquidity Pool</div><div class="card-st">IOPN / MA pool</div></div></div>
+      <div class="lp-pair">
+        <div class="lp-icos"><div class="lp-ico eth">⟠</div><div class="lp-ico mra">M</div></div>
+        <div><div class="lp-name">IOPN / MA</div><div class="lp-desc">Constant Product AMM Pool</div></div>
+      </div>
+      <div class="g3">
+        <div class="sc" style="padding:12px;text-align:center"><div class="sc-l">IOPN Pool</div><div class="sc-v" style="font-size:16px" id="lpE">0.00</div></div>
+        <div class="sc" style="padding:12px;text-align:center"><div class="sc-l">MA Pool</div><div class="sc-v" style="font-size:16px" id="lpM">0.00</div></div>
+        <div class="sc" style="padding:12px;text-align:center"><div class="sc-l">Your LP</div><div class="sc-v" style="font-size:16px" id="lpY">0.00</div></div>
+      </div>
+      <h3 style="font-size:13px;font-weight:600;margin-bottom:10px;color:var(--accent)">Add Liquidity</h3>
+      <form onsubmit="doAddLP(event)">
+        <div class="fg"><label class="fg-l">IOPN Amount</label><input class="fi" id="lpEIn" placeholder="0.0" required oninput="calcLP()"></div>
+        <div class="fg"><label class="fg-l">MA Amount</label><input class="fi" id="lpMIn" placeholder="0.0" required></div>
+        <button class="btn btn-p" type="submit" id="addLPBtn" style="width:100%;margin-bottom:14px">Add Liquidity</button>
+      </form>
+      <div class="div"></div>
+      <h3 style="font-size:13px;font-weight:600;margin-bottom:10px;color:var(--accent)">Remove Liquidity</h3>
+      <form onsubmit="doRemLP(event)">
+        <div class="fg"><label class="fg-l">LP Tokens</label><input class="fi" id="lpRemIn" placeholder="0.0" required><div class="fi-hint">Balance: <span id="lpRemBal">0.00</span> LP</div></div>
+        <button class="btn btn-s" type="submit" id="remLPBtn" style="width:100%">Remove Liquidity</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== PORTFOLIO ==================== -->
+  <section class="sec" id="s-port">
+    <div class="card" style="max-width:660px;margin:0 auto">
+      <div class="card-h"><div><div class="card-t">Portfolio</div><div class="card-st">Your assets overview</div></div></div>
+      <div class="port-total"><div class="l">Total Value</div><div class="v" id="portTotal">—</div></div>
+      <div class="alloc-bar" id="allocBar"></div>
+      <div class="alloc-leg" id="allocLeg"></div>
+      <div id="portItems"></div>
+    </div>
+  </section>
+
+  <!-- ==================== HISTORY ==================== -->
+  <section class="sec" id="s-hist">
+    <div class="card">
+      <div class="card-h"><div><div class="card-t">Transaction History</div><div class="card-st">All your transactions</div></div><button class="btn btn-s" style="padding:6px 12px;font-size:11px" onclick="clearHist()">Clear All</button></div>
+      <div id="histBody">
+        <div class="empty"><div class="ei">📜</div><div class="et">No transactions yet</div></div>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+
+<!-- Modal -->
+<div class="modal-o" id="modalO" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-h"><div class="modal-t" id="modalT"></div><button class="modal-x" onclick="closeModal()">✕</button></div>
+    <div id="modalB"></div>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   CONFIGURATION
+   ================================================================ */
+const C = {
+  chainId: 984, chainHex: '0x3d8',
+  chainName: 'IOPN Testnet',
+  rpc: 'https://testnet.iopn.tech/api/eth-rpc',
+  exp: 'https://testnet.iopn.tech',
+  native: { name: 'IOPN', symbol: 'IOPN', decimals: 18 },
+  token: '0xaDb8a9C9d9D71153E56B1280bE36795B03ee685a',
+  sym: 'IFN', dec: 18, supply: '10000000',
+  swap: '0x5284D7deDcf4b6242ea608a79E98788Fd58AFC06',
+  staking: '0x063C91694c9EdbEE5881069625315e13dFb0a0e6',
+};
+const ABI = [
+  'function name() view returns (string)',
+  'function symbol() view returns (string)',
+  'function decimals() view returns (uint8)',
+  'function totalSupply() view returns (uint256)',
+  'function balanceOf(address) view returns (uint256)',
+  'function transfer(address,uint256) returns (bool)',
+  'function approve(address,uint256) returns (bool)',
+  'function allowance(address,address) view returns (uint256)',
+  'function transferFrom(address,address,uint256) returns (bool)',
+];
+
+/* ================================================================
+   STATE
+   ================================================================ */
+let prov, signer, addr, mra;
+let swDir = 'e2m'; // e2m or m2e
+
+/* Persistence helpers */
+function ammGet() {
+  const s = localStorage.getItem('io_amm');
+  if (s) return JSON.parse(s);
+  return { e: 2, m: 200000, lp: Math.sqrt(2 * 200000), ulp: 0, k: 2 * 200000 };
+}
+function ammSet(v) { localStorage.setItem('io_amm', JSON.stringify(v)); }
+function stkGet() {
+  const s = localStorage.getItem('io_stk');
+  if (s) return JSON.parse(s);
+  return { amt: 0, rew: 0, ts: Date.now(), rate: 0.12 };
+}
+function stkSet(v) { localStorage.setItem('io_stk', JSON.stringify(v)); }
+function histGet() { return JSON.parse(localStorage.getItem('io_hist') || '[]'); }
+function histAdd(tx) {
+  const h = histGet();
+  h.unshift({ ...tx, ts: Date.now(), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
+  if (h.length > 100) h.length = 100;
+  localStorage.setItem('io_hist', JSON.stringify(h));
+  renderHist();
+}
+
+/* ================================================================
+   WALLET
+   ================================================================ */
+async function connectWallet() {
+  if (!window.ethereum) { toast('No Wallet', 'Install MetaMask first.', 'err'); return; }
+  try {
+    el('connTxt').innerHTML = '<span class="spinner"></span>';
+    const accts = await ethereum.request({ method: 'eth_requestAccounts' });
+    addr = accts[0];
+    prov = new ethers.providers.Web3Provider(ethereum);
+    signer = prov.getSigner();
+
+    const net = await prov.getNetwork();
+    if (net.chainId !== C.chainId) {
+      try {
+        await ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: C.chainHex }] });
+      } catch (e) {
+        if (e.code === 4902) {
+          await ethereum.request({
+            method: 'wallet_addEthereumChain',
+            params: [{ chainId: C.chainHex, chainName: C.chainName, rpcUrls: [C.rpc], blockExplorerUrls: [C.exp], nativeCurrency: C.native }],
+          });
+        }
+      }
+      prov = new ethers.providers.Web3Provider(ethereum);
+      signer = prov.getSigner();
+    }
+    mra = new ethers.Contract(C.token, ABI, signer);
+    ethereum.on('accountsChanged', () => location.reload());
+    ethereum.on('chainChanged', () => location.reload());
+    updConn();
+    await refreshAll();
+    toast('Connected', short(addr), 'ok');
+  } catch (e) {
+    console.error(e);
+    toast('Connection Failed', e.message || 'Error', 'err');
+    el('connTxt').textContent = 'Connect Wallet';
+  }
+}
+function updConn() {
+  const b = el('connBtn'), t = el('connTxt');
+  if (addr) { t.textContent = short(addr); b.classList.remove('btn-p'); b.classList.add('btn-s'); }
+  else { t.textContent = 'Connect Wallet'; b.classList.remove('btn-s'); b.classList.add('btn-p'); }
+}
+function short(a) { return a ? a.slice(0, 6) + '…' + a.slice(-4) : ''; }
+function disconnect() { addr = prov = signer = mra = null; updConn(); el('walInfo').innerHTML = '<div class="empty" style="padding:20px"><div class="ei">🔗</div><div class="et">Connect your wallet to get started</div></div>'; toast('Disconnected', '', 'info'); }
+
+/* ================================================================
+   REFRESH ALL
+   ================================================================ */
+async function refreshAll() {
+  if (!addr || !mra) { updLP(); updStake(0); updPort(0, 0); return; }
+  try {
+    const [bal, sup, ethB, tName, tSym] = await Promise.all([
+      mra.balanceOf(addr), mra.totalSupply(), prov.getBalance(addr),
+      mra.name().catch(() => 'IFN'), mra.symbol().catch(() => 'IFN'),
+    ]);
+    const bF = +ethers.utils.formatUnits(bal, C.dec);
+    const sF = +ethers.utils.formatUnits(sup, C.dec);
+    const eF = +ethers.utils.formatEther(ethB);
+
+    el('dBal').textContent = fmt(bF) + ' MA';
+    el('dEth').textContent = fmt(eF) + ' IOPN';
+    el('dSupply').textContent = fmt(sF) + ' MA';
+    el('tSupply').textContent = fmt(sF) + ' MA';
+    el('tBal').textContent = fmt(bF) + ' MA';
+    el('sendBal').textContent = fmt(bF);
+
+    el('walInfo').innerHTML = `
+      <div class="si-r" style="padding:7px 0;border-bottom:1px solid rgba(42,42,90,.25)"><span style="color:var(--t2)">Address</span><a style="font-family:monospace;font-size:11px;color:var(--accent);text-decoration:none" href="${C.exp}/address/${addr}" target="_blank">${short(addr)}</a></div>
+      <div class="si-r" style="padding:7px 0;border-bottom:1px solid rgba(42,42,90,.25)"><span style="color:var(--t2)">IOPN</span><span style="font-weight:600">${fmt(eF)}</span></div>
+      <div class="si-r" style="padding:7px 0;border-bottom:1px solid rgba(42,42,90,.25)"><span style="color:var(--t2)">IFN</span><span style="font-weight:600">${fmt(bF)} MA</span></div>
+      <div class="si-r" style="padding:7px 0;border-bottom:1px solid rgba(42,42,90,.25)"><span style="color:var(--t2)">Network</span><span class="badge badge-ok">IOPN Testnet (984)</span></div>
+      <button class="btn btn-s" style="margin-top:6px;padding:6px 12px;font-size:11px" onclick="disconnect()">Disconnect</button>`;
+
+    el('tAddr').href = `${C.exp}/address/${C.token}`;
+    updSwBal(bF, eF);
+    updStake(bF);
+    updLP();
+    updPort(bF, eF);
+  } catch (e) { console.error('Refresh:', e); }
+}
+
+/* ================================================================
+   TRANSFER
+   ================================================================ */
+async function doSend(ev) {
+  ev.preventDefault(); if (!ok()) return;
+  const to = el('sendTo').value.trim(), amt = el('sendAmt').value.trim();
+  if (!ethers.utils.isAddress(to)) { toast('Invalid Address', '', 'err'); return; }
+  const btn = el('sendBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Sending…';
+  try {
+    const parsed = ethers.utils.parseUnits(amt, C.dec);
+    const tx = await mra.transfer(to, parsed);
+    toast('Tx Sent', tx.hash, 'info');
+    histAdd({ type: 'transfer', hash: tx.hash, from: addr, to, amount: amt, sym: 'IFN' });
+    await tx.wait();
+    toast('Sent!', `${amt} MA → ${short(to)}`, 'ok');
+    el('sendF').reset(); await refreshAll();
+  } catch (e) { toast('Failed', e.reason || e.message, 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Send Tokens'; }
+}
+function maxSend() { const b = el('sendBal').textContent; if (b && b !== '—') el('sendAmt').value = b.replace(/,/g, ''); }
+
+/* ================================================================
+   APPROVE / TRANSFER FROM
+   ================================================================ */
+async function doApprove(ev) {
+  ev.preventDefault(); if (!ok()) return;
+  const sp = el('apprSpender').value.trim(), amt = el('apprAmt').value.trim();
+  if (!ethers.utils.isAddress(sp)) { toast('Invalid Address', '', 'err'); return; }
+  const btn = el('apprBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Approving…';
+  try {
+    const tx = await mra.approve(sp, ethers.utils.parseUnits(amt, C.dec));
+    histAdd({ type: 'approve', hash: tx.hash, from: addr, spender: sp, amount: amt, sym: 'IFN' });
+    await tx.wait();
+    toast('Approved', `${amt === '115792089237316195423570985008687907853269984665640564039457584007913129639935' ? 'Unlimited' : amt} MA for ${short(sp)}`, 'ok');
+    el('apprF').reset();
+  } catch (e) { toast('Failed', e.reason || e.message, 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Approve'; }
+}
+function unlimAppr() { el('apprAmt').value = '115792089237316195423570985008687907853269984665640564039457584007913129639935'; }
+async function doTF(ev) {
+  ev.preventDefault(); if (!ok()) return;
+  const from = el('tfFrom').value.trim(), to = el('tfTo').value.trim(), amt = el('tfAmt').value.trim();
+  if (!ethers.utils.isAddress(from) || !ethers.utils.isAddress(to)) { toast('Invalid Address', '', 'err'); return; }
+  const btn = el('tfBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Transferring…';
+  try {
+    const tx = await mra.transferFrom(from, to, ethers.utils.parseUnits(amt, C.dec));
+    histAdd({ type: 'transfer', hash: tx.hash, from, to, amount: amt, sym: 'IFN', method: 'transferFrom' });
+    await tx.wait();
+    toast('Done', `TransferFrom ${amt} MA`, 'ok');
+    el('tfF').reset(); await refreshAll();
+  } catch (e) { toast('Failed', e.reason || e.message, 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Transfer From'; }
+}
+
+/* ================================================================
+   SWAP (Local AMM)
+   ================================================================ */
+function updSwBal(m, e) {
+  if (swDir === 'e2m') { el('swFBal').textContent = `Balance: ${fmt(e)}`; el('swTBal').textContent = `Balance: ${fmt(m)}`; }
+  else { el('swFBal').textContent = `Balance: ${fmt(m)}`; el('swTBal').textContent = `Balance: ${fmt(e)}`; }
+}
+function flipSwap() {
+  swDir = swDir === 'e2m' ? 'm2e' : 'e2m';
+  el('swFTok').innerHTML = swDir === 'e2m' ? '<span style="font-size:16px">⟠</span> IOPN' : '<span style="font-size:16px">🪙</span> MA';
+  el('swTTok').innerHTML = swDir === 'e2m' ? '<span style="font-size:16px">🪙</span> MA' : '<span style="font-size:16px">⟠</span> IOPN';
+  el('swIn').value = ''; el('swOut').value = '';
+  el('swRate').textContent = '—'; el('swImpact').textContent = '—';
+  if (addr) refreshAll(); else { const a = ammGet(); updSwBal(0, 0); }
+}
+function calcSwap() {
+  const amt = parseFloat(el('swIn').value) || 0;
+  const a = ammGet();
+  if (amt <= 0) { el('swOut').value = ''; el('swRate').textContent = '—'; el('swImpact').textContent = '—'; return; }
+  const rIn = swDir === 'e2m' ? a.e : a.m;
+  const rOut = swDir === 'e2m' ? a.m : a.e;
+  const fee = amt * 997;
+  const out = (fee * rOut) / (rIn * 1000 + fee);
+  el('swOut').value = out.toFixed(6);
+  el('swRate').textContent = `1 ${swDir === 'e2m' ? 'IOPN' : 'IFN'} = ${(out / amt).toFixed(4)} ${swDir === 'e2m' ? 'IFN' : 'IOPN'}`;
+  const spot = rOut / rIn;
+  const imp = ((spot - out / amt) / spot * 100);
+  const impE = el('swImpact');
+  impE.textContent = imp.toFixed(2) + '%';
+  impE.style.color = imp > 3 ? 'var(--red)' : imp > 1 ? 'var(--orange)' : 'var(--green)';
+}
+function swMax() { /* placeholder */ }
+function refreshSwap() { calcSwap(); updLP(); toast('Refreshed', '', 'info'); }
+async function doSwap() {
+  if (!ok()) return;
+  const amt = parseFloat(el('swIn').value);
+  if (!amt || amt <= 0) { toast('Invalid Amount', '', 'err'); return; }
+  const btn = el('swBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Swapping…';
+  try {
+    const swapABI = ['function swapIOPNForToken() payable', 'function swapTokenForIOPN(uint256)', 'function getAmountOut(uint256,bool) view returns (uint256)', 'function reserveIOPN() view returns (uint256)', 'function reserveToken() view returns (uint256)'];
+    const swap = new ethers.Contract(C.swap, swapABI, signer);
+    const tok = new ethers.Contract(C.token, ['function approve(address,uint256) returns (bool)'], signer);
+    let tx, out;
+    if (swDir === 'e2m') {
+      out = await swap.getAmountOut(ethers.parseEther(amt.toString()), true);
+      tx = await swap.swapIOPNForToken({ value: ethers.parseEther(amt.toString()), gasLimit: 300000, gasPrice: ethers.parseUnits('1', 'gwei') });
+      await tx.wait();
+      toast('Swapped!', amt.toFixed(4) + ' IOPN → ' + ethers.formatEther(out) + ' IFN', 'ok');
+    } else {
+      await (await tok.approve(C.swap, ethers.parseEther(amt.toString()), { gasLimit: 100000, gasPrice: ethers.parseUnits('1', 'gwei') })).wait();
+      out = await swap.getAmountOut(ethers.parseEther(amt.toString()), false);
+      tx = await swap.swapTokenForIOPN(ethers.parseEther(amt.toString()), { gasLimit: 300000, gasPrice: ethers.parseUnits('1', 'gwei') });
+      await tx.wait();
+      toast('Swapped!', amt.toFixed(4) + ' IFN → ' + ethers.formatEther(out) + ' IOPN', 'ok');
+    }
+    histAdd({ type: 'swap', hash: tx.hash, from: addr, inAmt: amt.toFixed(6), inTok: swDir === 'e2m' ? 'IOPN' : 'IFN', outAmt: ethers.formatEther(out), outTok: swDir === 'e2m' ? 'IFN' : 'IOPN' });
+    el('swIn').value = ''; el('swOut').value = '';
+    refreshAll();
+  } catch (e) { toast('Failed', e.reason || e.message, 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Swap'; }
+}
+
+/* ================================================================
+   STAKING (Local)
+   ================================================================ */
+function updStake(bal) {
+  const s = stkGet();
+  const now = Date.now();
+  const yrs = (now - s.ts) / (31557600000);
+  if (s.amt > 0) s.rew += s.amt * s.rate * yrs;
+  s.ts = now;
+  stkSet(s);
+  el('stkAmt').textContent = fmt(s.amt);
+  el('stkRew').textContent = fmt(s.rew);
+  el('stkAvail').textContent = fmt(bal || 0);
+  el('pendRew').textContent = fmt(s.rew) + ' MA';
+}
+async function doStake(ev) {
+  ev.preventDefault(); if (!ok()) return;
+  const amt = parseFloat(el('stkIn').value);
+  if (!amt || amt <= 0) { toast('Invalid', '', 'err'); return; }
+  const btn = el('stkBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Staking…';
+  try {
+    const s = stkGet();
+    const yrs = (Date.now() - s.ts) / 31557600000;
+    if (s.amt > 0) s.rew += s.amt * s.rate * yrs;
+    s.amt += amt; s.ts = Date.now();
+    stkSet(s);
+    histAdd({ type: 'stake', hash: 'local-' + Date.now().toString(36), from: addr, amount: amt.toFixed(4), sym: 'IFN' });
+    toast('Staked!', fmt(amt) + ' MA', 'ok');
+    el('stkIn').value = ''; refreshAll();
+  } catch (e) { toast('Failed', e.message, 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Stake MA'; }
+}
+async function doUnstake(ev) {
+  ev.preventDefault(); if (!ok()) return;
+  const amt = parseFloat(el('unstkIn').value);
+  const s = stkGet();
+  if (!amt || amt <= 0) { toast('Invalid', '', 'err'); return; }
+  if (amt > s.amt) { toast('Insufficient', `Staked: ${fmt(s.amt)}`, 'err'); return; }
+  const btn = el('unstkBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Unstaking…';
+  try {
+    const yrs = (Date.now() - s.ts) / 31557600000;
+    if (s.amt > 0) s.rew += s.amt * s.rate * yrs;
+    s.amt -= amt; s.ts = Date.now();
+    stkSet(s);
+    histAdd({ type: 'unstake', hash: 'local-' + Date.now().toString(36), from: addr, amount: amt.toFixed(4), sym: 'IFN' });
+    toast('Unstaked!', fmt(amt) + ' MA', 'ok');
+    el('unstkIn').value = ''; refreshAll();
+  } catch (e) { toast('Failed', e.message, 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Unstake MA'; }
+}
+function doClaim() {
+  const s = stkGet();
+  if (s.rew <= 0) { toast('No Rewards', '', 'info'); return; }
+  const r = s.rew; s.rew = 0; s.ts = Date.now(); stkSet(s);
+  histAdd({ type: 'stake', hash: 'local-' + Date.now().toString(36), from: 'rewards', to: addr, amount: r.toFixed(4), sym: 'IFN', note: 'Claim' });
+  toast('Claimed!', fmt(r) + ' MA', 'ok'); refreshAll();
+}
+
+/* ================================================================
+   LIQUIDITY (Local)
+   ================================================================ */
+function updLP() {
+  const a = ammGet();
+  el('lpE').textContent = fmt(a.e);
+  el('lpM').textContent = fmt(a.m);
+  el('lpY').textContent = fmt(a.ulp);
+  el('lpRemBal').textContent = fmt(a.ulp);
+}
+function calcLP() {
+  const a = ammGet();
+  const e = parseFloat(el('lpEIn').value) || 0;
+  if (e > 0 && a.e > 0) el('lpMIn').value = (e * a.m / a.e).toFixed(4);
+}
+async function doAddLP(ev) {
+  ev.preventDefault(); if (!ok()) return;
+  const eAmt = parseFloat(el('lpEIn').value), mAmt = parseFloat(el('lpMIn').value);
+  if (!eAmt || !mAmt || eAmt <= 0 || mAmt <= 0) { toast('Invalid', '', 'err'); return; }
+  const btn = el('addLPBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Adding…';
+  try {
+    const a = ammGet();
+    const share = eAmt / a.e;
+    const lp = a.lp * share;
+    a.e += eAmt; a.m += mAmt; a.ulp += lp; a.lp += lp; a.k = a.e * a.m;
+    ammSet(a);
+    histAdd({ type: 'lp', hash: 'local-' + Date.now().toString(36), from: addr, act: 'Add', eAmt: eAmt.toFixed(4), mAmt: mAmt.toFixed(4), lp: lp.toFixed(4) });
+    toast('Added!', `${fmt(eAmt)} IOPN + ${fmt(mAmt)} MA → ${fmt(lp)} LP`, 'ok');
+    el('lpEIn').value = ''; el('lpMIn').value = '';
+    updLP(); refreshAll();
+  } catch (e) { toast('Failed', e.message, 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Add Liquidity'; }
+}
+async function doRemLP(ev) {
+  ev.preventDefault(); if (!ok()) return;
+  const lpAmt = parseFloat(el('lpRemIn').value);
+  const a = ammGet();
+  if (!lpAmt || lpAmt <= 0) { toast('Invalid', '', 'err'); return; }
+  if (lpAmt > a.ulp) { toast('Insufficient LP', `Balance: ${fmt(a.ulp)}`, 'err'); return; }
+  const btn = el('remLPBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Removing…';
+  try {
+    const share = lpAmt / a.lp;
+    const eOut = a.e * share, mOut = a.m * share;
+    a.e -= eOut; a.m -= mOut; a.ulp -= lpAmt; a.lp -= lpAmt; a.k = a.e * a.m;
+    ammSet(a);
+    histAdd({ type: 'lp', hash: 'local-' + Date.now().toString(36), from: addr, act: 'Remove', eAmt: eOut.toFixed(4), mAmt: mOut.toFixed(4), lp: lpAmt.toFixed(4) });
+    toast('Removed!', `${fmt(eOut)} IOPN + ${fmt(mOut)} MA`, 'ok');
+    el('lpRemIn').value = '';
+    updLP(); refreshAll();
+  } catch (e) { toast('Failed', e.message, 'err'); }
+  finally { btn.disabled = false; btn.textContent = 'Remove Liquidity'; }
+}
+
+/* ================================================================
+   PORTFOLIO
+   ================================================================ */
+function updPort(mBal, eBal) {
+  const a = ammGet(), s = stkGet();
+  const mPrice = a.m > 0 ? a.e / a.m : 0.0001;
+  const ePrice = 2500;
+  const mPriceUsd = mPrice * ePrice;
+
+  const items = [
+    { n: 'IOPN', s: 'IOPN', b: eBal, p: ePrice, c: '#627eea', ico: '⟠' },
+    { n: 'IFN Token', s: 'IFN', b: mBal, p: mPriceUsd, c: '#6c5ce7', ico: 'IFN' },
+  ];
+  if (s.amt > 0) items.push({ n: 'Staked IFN', s: 'stIFN', b: s.amt, p: mPriceUsd, c: '#00d4aa', ico: '🥩' });
+  if (a.ulp > 0) {
+    const lpVal = (a.ulp / a.lp) * (a.e * ePrice + a.m * mPriceUsd);
+    items.push({ n: 'LP Token', s: 'LP', b: a.ulp, p: lpVal / a.ulp, c: '#a855f7', ico: '💧' });
+  }
+  const total = items.reduce((t, i) => t + i.b * i.p, 0);
+  el('portTotal').textContent = '$' + fmt(total);
+
+  el('allocBar').innerHTML = items.map(i => {
+    const pct = total > 0 ? i.b * i.p / total * 100 : 0;
+    return `<div class="alloc-seg" style="width:${pct}%;background:${i.c}"></div>`;
+  }).join('');
+
+  el('allocLeg').innerHTML = items.map(i => {
+    const pct = total > 0 ? i.b * i.p / total * 100 : 0;
+    return `<div class="alloc-leg-i"><div class="alloc-leg-dot" style="background:${i.c}"></div>${i.s} ${pct.toFixed(1)}%</div>`;
+  }).join('');
+
+  el('portItems').innerHTML = items.map(i => `
+    <div class="port-row">
+      <div class="port-l">
+        <div class="port-ico" style="background:${i.c}20;color:${i.c}">${i.ico}</div>
+        <div><div class="port-n">${i.n}</div><div class="port-s">${i.s}</div></div>
+      </div>
+      <div class="port-r"><div class="port-v">$${fmt(i.b * i.p)}</div><div class="port-amt">${fmt(i.b)} ${i.s}</div></div>
+    </div>
+  `).join('');
+}
+
+/* ================================================================
+   HISTORY
+   ================================================================ */
+function renderHist() {
+  const h = histGet();
+  const box = el('histBody');
+  if (!h.length) { box.innerHTML = '<div class="empty"><div class="ei">📜</div><div class="et">No transactions yet</div></div>'; return; }
+  box.innerHTML = `<div style="overflow-x:auto"><table class="tx-tbl"><thead><tr><th>Type</th><th>Details</th><th>Hash</th><th>Time</th></tr></thead><tbody>${h.map(t => `<tr><td><span class="tx-tag ${t.type}">${t.type}</span></td><td>${txDetail(t)}</td><td>${t.hash.startsWith('local-') ? '<span class="badge badge-info">Local</span>' : `<a class="tx-hash" href="${C.exp}/tx/${t.hash}" target="_blank">${short(t.hash)}</a>`}</td><td style="color:var(--t2);font-size:11px;white-space:nowrap">${ago(t.ts)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function txDetail(t) {
+  switch (t.type) {
+    case 'transfer': return `Sent ${t.amount} ${t.sym} → ${short(t.to)}`;
+    case 'approve': return `Approved ${t.amount === '115792089237316195423570985008687907853269984665640564039457584007913129639935' ? '∞' : t.amount} ${t.sym} → ${short(t.spender)}`;
+    case 'swap': return `${t.inAmt} ${t.inTok} → ${t.outAmt} ${t.outTok}`;
+    case 'stake': return t.note || `Staked ${t.amount} ${t.sym}`;
+    case 'unstake': return `Unstaked ${t.amount} ${t.sym}`;
+    case 'lp': return `${t.act} ${t.eAmt} IOPN + ${t.mAmt} MA (${t.lp} LP)`;
+    default: return JSON.stringify(t);
+  }
+}
+function ago(ts) { const s = Math.floor((Date.now() - ts) / 1000); if (s < 60) return 'just now'; if (s < 3600) return (s / 60 | 0) + 'm ago'; if (s < 86400) return (s / 3600 | 0) + 'h ago'; return (s / 86400 | 0) + 'd ago'; }
+function clearHist() { localStorage.removeItem('io_hist'); renderHist(); toast('Cleared', '', 'info'); }
+
+/* ================================================================
+   UI HELPERS
+   ================================================================ */
+function el(id) { return document.getElementById(id); }
+function fmt(n) { if (n == null || isNaN(n)) return '—'; if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(2) + 'B'; if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(2) + 'M'; if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(2) + 'K'; if (Math.abs(n) < 0.0001 && n !== 0) return n.toExponential(2); return n.toLocaleString(undefined, { maximumFractionDigits: 4 }); }
+function ok() { if (!addr) { toast('Not Connected', 'Connect wallet first.', 'err'); return false; } return true; }
+function toast(title, msg, type) {
+  const box = el('toastBox');
+  const icons = { ok: '✅', err: '❌', info: 'ℹ️' };
+  const d = document.createElement('div');
+  d.className = `toast ${type}`;
+  d.innerHTML = `<span class="ti">${icons[type] || 'ℹ️'}</span><div class="tb"><div class="tt">${title}</div><div class="tm">${msg}</div></div><button class="tc" onclick="this.parentElement.remove()">✕</button>`;
+  box.appendChild(d);
+  setTimeout(() => { d.style.animation = 'slideOut .3s ease forwards'; setTimeout(() => d.remove(), 300); }, 5000);
+}
+function closeModal(e) { if (e && e.target !== el('modalO')) return; el('modalO').classList.remove('on'); }
+
+/* ================================================================
+   TABS
+   ================================================================ */
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
+    document.querySelectorAll('.sec').forEach(x => x.classList.remove('on'));
+    t.classList.add('on');
+    el('s-' + t.dataset.t).classList.add('on');
+  });
+});
+
+/* ================================================================
+   INIT
+   ================================================================ */
+async function init() {
+  renderHist();
+  updLP();
+  const s = stkGet();
+  el('stkAmt').textContent = fmt(s.amt);
+  el('stkRew').textContent = fmt(s.rew);
+  el('pendRew').textContent = fmt(s.rew) + ' MA';
+
+  if (window.ethereum) {
+    try {
+      const accts = await ethereum.request({ method: 'eth_accounts' });
+      if (accts.length) await connectWallet();
+    } catch (e) { console.log('Auto-connect skip:', e); }
+  }
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

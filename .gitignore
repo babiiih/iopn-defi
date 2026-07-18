@@ -1,0 +1,9 @@
+node_modules/
+*.py
+.env
+contracts/*.json
+compile.js
+deploy_contracts.js
+fix_swap.py
+package.json
+package-lock.json
