@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MRA Finance — DeFi on IOPN</title>
+  <script src="https://unpkg.com/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0310; --card: #160d1d; --border: #222940;
+      --primary: #ae6cbe; --primary2: #7d5bf4; --green: #22c55e;
+      --red: #ef4444; --text: #fff; --muted: #666; --gray: #b3b3b3;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+    
+    /* NAV */
+    .nav { display:flex; align-items:center; justify-content:space-between; padding:16px 24px; border-bottom:1px solid var(--border); background:var(--card); position:sticky; top:0; z-index:100; }
+    .nav-logo { display:flex; align-items:center; gap:10px; font-weight:800; font-size:20px; color:var(--primary); }
+    .nav-logo span { background:linear-gradient(135deg,var(--primary),var(--primary2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .nav-links { display:flex; gap:4px; }
+    .nav-links button { background:none; border:none; color:var(--gray); padding:8px 16px; border-radius:8px; cursor:pointer; font-size:14px; font-weight:500; transition:all .2s; }
+    .nav-links button:hover, .nav-links button.active { color:#fff; background:rgba(174,108,190,0.15); }
+    .nav-right { display:flex; align-items:center; gap:12px; }
+    .chain-badge { background:rgba(239,68,68,0.15); color:var(--red); padding:4px 10px; border-radius:6px; font-size:11px; font-weight:600; }
+    .btn-connect { background:linear-gradient(135deg,var(--primary),var(--primary2)); color:#fff; border:none; padding:10px 20px; border-radius:10px; font-weight:600; cursor:pointer; font-size:14px; transition:all .2s; }
+    .btn-connect:hover { opacity:.9; transform:translateY(-1px); }
+    .btn-connect:disabled { background:#333; color:#666; cursor:not-allowed; transform:none; }
+    .wallet-pill { display:flex; align-items:center; gap:8px; background:var(--bg); border:1px solid var(--border); padding:6px 14px; border-radius:10px; font-size:13px; }
+    .wallet-pill .dot { width:8px; height:8px; background:var(--green); border-radius:50%; }
+    .wallet-pill .bal { color:var(--green); font-weight:600; }
+
+    /* MAIN */
+    .main { max-width:1200px; margin:0 auto; padding:24px; }
+    .page { display:none; } .page.active { display:block; }
+    
+    /* CARDS */
+    .grid { display:grid; gap:16px; }
+    .grid-2 { grid-template-columns:repeat(2,1fr); }
+    .grid-3 { grid-template-columns:repeat(3,1fr); }
+    .grid-4 { grid-template-columns:repeat(4,1fr); }
+    @media(max-width:768px) { .grid-2,.grid-3,.grid-4 { grid-template-columns:1fr; } }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px; transition:all .2s; }
+    .card:hover { border-color:var(--primary)30; }
+    .card-title { font-size:13px; color:var(--muted); font-weight:500; margin-bottom:8px; text-transform:uppercase; letter-spacing:.5px; }
+    .card-value { font-size:28px; font-weight:800; }
+    .card-value.green { color:var(--green); }
+    .card-value.purple { color:var(--primary); }
+
+    /* FORMS */
+    .form-group { margin-bottom:16px; }
+    .form-group label { display:block; font-size:13px; color:var(--gray); margin-bottom:6px; font-weight:500; }
+    .form-group input { width:100%; padding:14px 16px; background:var(--bg); border:1px solid var(--border); border-radius:10px; color:#fff; font-size:15px; outline:none; transition:border .2s; }
+    .form-group input:focus { border-color:var(--primary); }
+    .form-group input::placeholder { color:#444; }
+    .form-group .hint { font-size:11px; color:var(--muted); margin-top:4px; }
+    .btn { width:100%; padding:14px; border:none; border-radius:10px; font-size:15px; font-weight:700; cursor:pointer; transition:all .2s; }
+    .btn-primary { background:linear-gradient(135deg,var(--primary),var(--primary2)); color:#fff; }
+    .btn-primary:hover { opacity:.9; }
+    .btn-primary:disabled { background:#333; color:#666; cursor:not-allowed; }
+    .btn-outline { background:none; border:1px solid var(--border); color:var(--gray); }
+    .btn-outline:hover { border-color:var(--primary); color:#fff; }
+
+    /* SWAP */
+    .swap-box { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px; max-width:480px; margin:0 auto; }
+    .swap-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+    .swap-header h3 { font-size:18px; }
+    .swap-settings { background:none; border:none; color:var(--muted); cursor:pointer; font-size:20px; }
+    .swap-input { background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:8px; }
+    .swap-input .top { display:flex; justify-content:space-between; margin-bottom:8px; }
+    .swap-input .top .label { color:var(--muted); font-size:13px; }
+    .swap-input .top .balance { color:var(--gray); font-size:13px; cursor:pointer; }
+    .swap-input .top .balance:hover { color:var(--primary); }
+    .swap-input input { width:100%; background:none; border:none; color:#fff; font-size:24px; font-weight:700; outline:none; }
+    .swap-input input::placeholder { color:#333; }
+    .swap-input .token-select { display:flex; align-items:center; gap:6px; background:var(--card); border:1px solid var(--border); padding:6px 12px; border-radius:20px; font-weight:600; font-size:14px; cursor:pointer; }
+    .swap-arrow { text-align:center; margin:-4px 0; position:relative; z-index:1; }
+    .swap-arrow button { background:var(--card); border:2px solid var(--border); width:36px; height:36px; border-radius:8px; color:#fff; cursor:pointer; font-size:16px; transition:all .2s; }
+    .swap-arrow button:hover { border-color:var(--primary); }
+    .swap-info { margin-top:16px; padding:12px; background:var(--bg); border-radius:8px; font-size:13px; color:var(--muted); }
+    .swap-info .row { display:flex; justify-content:space-between; padding:4px 0; }
+
+    /* STAKE */
+    .stake-card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:32px; max-width:500px; margin:0 auto; }
+    .stake-header { text-align:center; margin-bottom:24px; }
+    .stake-header h2 { font-size:24px; margin-bottom:4px; }
+    .stake-header p { color:var(--muted); font-size:14px; }
+    .stake-stats { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:24px; }
+    .stake-stat { background:var(--bg); border-radius:10px; padding:16px; text-align:center; }
+    .stake-stat .label { font-size:12px; color:var(--muted); }
+    .stake-stat .value { font-size:20px; font-weight:700; margin-top:4px; }
+    .stake-tabs { display:flex; gap:4px; margin-bottom:20px; background:var(--bg); border-radius:10px; padding:4px; }
+    .stake-tabs button { flex:1; padding:10px; border:none; border-radius:8px; background:none; color:var(--muted); cursor:pointer; font-weight:600; transition:all .2s; }
+    .stake-tabs button.active { background:var(--primary); color:#fff; }
+
+    /* LP */
+    .lp-card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px; max-width:480px; margin:0 auto; }
+    .lp-pair { display:flex; align-items:center; gap:8px; margin-bottom:20px; }
+    .lp-pair .token-icon { width:32px; height:32px; background:linear-gradient(135deg,var(--primary),var(--primary2)); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; }
+    .lp-pair .pair-text { font-size:18px; font-weight:700; }
+    .lp-stats { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:20px; }
+    .lp-stat { background:var(--bg); border-radius:10px; padding:12px; }
+    .lp-stat .label { font-size:11px; color:var(--muted); }
+    .lp-stat .value { font-size:16px; font-weight:600; margin-top:2px; }
+
+    /* TX HISTORY */
+    .tx-list { display:flex; flex-direction:column; gap:8px; }
+    .tx-item { display:flex; align-items:center; justify-content:space-between; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
+    .tx-item .tx-type { font-weight:600; font-size:13px; }
+    .tx-item .tx-type.send { color:var(--red); }
+    .tx-item .tx-type.receive { color:var(--green); }
+    .tx-item .tx-type.swap { color:var(--primary); }
+    .tx-item .tx-type.stake { color:var(--primary2); }
+    .tx-item .tx-amount { font-weight:600; }
+    .tx-item .tx-time { font-size:12px; color:var(--muted); }
+    .tx-item .tx-hash { font-size:11px; color:var(--primary); font-family:monospace; text-decoration:none; }
+
+    /* STATUS */
+    .status { margin-top:16px; padding:14px; border-radius:10px; font-size:14px; display:none; word-break:break-all; }
+    .status.info { background:rgba(174,108,190,0.1); border:1px solid #ae6cbe40; color:var(--primary); display:block; }
+    .status.success { background:rgba(34,197,94,0.1); border:1px solid #22c55e40; color:var(--green); display:block; }
+    .status.error { background:rgba(239,68,68,0.1); border:1px solid #ef444440; color:var(--red); display:block; }
+    .spinner { display:inline-block; width:14px; height:14px; border:2px solid #fff4; border-top-color:#fff; border-radius:50%; animation:spin .6s linear infinite; vertical-align:middle; margin-right:6px; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    /* SECTION TITLE */
+    .section-title { font-size:28px; font-weight:800; margin-bottom:24px; }
+    .section-title span { background:linear-gradient(135deg,var(--primary),var(--primary2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+
+    /* EMPTY STATE */
+    .empty { text-align:center; padding:60px 20px; color:var(--muted); }
+    .empty .icon { font-size:48px; margin-bottom:12px; }
+    .empty p { font-size:14px; }
+
+    /* FOOTER */
+    .footer { text-align:center; padding:40px; color:#333; font-size:12px; }
+    .footer a { color:var(--primary); text-decoration:none; }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-logo">💜 <span>MRA Finance</span></div>
+  <div class="nav-links">
+    <button class="active" onclick="showPage('dashboard')">Dashboard</button>
+    <button onclick="showPage('swap')">Swap</button>
+    <button onclick="showPage('stake')">Stake</button>
+    <button onclick="showPage('lp')">Liquidity</button>
+    <button onclick="showPage('history')">History</button>
+  </div>
+  <div class="nav-right">
+    <span class="chain-badge">IOPN TESTNET</span>
+    <div id="walletInfo" style="display:none" class="wallet-pill">
+      <span class="dot"></span>
+      <span id="walletAddr"></span>
+      <span class="bal" id="walletBal"></span>
+    </div>
+    <button class="btn-connect" id="btnConnect" onclick="connectWallet()">Connect Wallet</button>
+  </div>
+</nav>
+
+<!-- DASHBOARD -->
+<div class="main">
+  <div class="page active" id="page-dashboard">
+    <h1 class="section-title">Dashboard</h1>
+    <div class="grid grid-4" id="dashStats">
+      <div class="card"><div class="card-title">MRA Balance</div><div class="card-value purple" id="statBalance">—</div></div>
+      <div class="card"><div class="card-title">IOPN Balance</div><div class="card-value" id="statEth">—</div></div>
+      <div class="card"><div class="card-title">Total Supply</div><div class="card-value" id="statSupply">10,000,000</div></div>
+      <div class="card"><div class="card-title">Token Price</div><div class="card-value green" id="statPrice">—</div></div>
+    </div>
+    <div style="margin-top:24px">
+      <h2 style="font-size:18px;margin-bottom:16px">Quick Actions</h2>
+      <div class="grid grid-3">
+        <div class="card" style="cursor:pointer" onclick="showPage('swap')">
+          <div style="font-size:32px;margin-bottom:8px">🔄</div>
+          <div style="font-weight:600">Swap</div>
+          <div style="font-size:13px;color:var(--muted)">Trade IOPN ↔ MRA</div>
+        </div>
+        <div class="card" style="cursor:pointer" onclick="showPage('stake')">
+          <div style="font-size:32px;margin-bottom:8px">🏦</div>
+          <div style="font-weight:600">Stake</div>
+          <div style="font-size:13px;color:var(--muted)">Earn rewards on MRA</div>
+        </div>
+        <div class="card" style="cursor:pointer" onclick="showPage('lp')">
+          <div style="font-size:32px;margin-bottom:8px">💧</div>
+          <div style="font-weight:600">Liquidity</div>
+          <div style="font-size:13px;color:var(--muted)">Provide liquidity, earn fees</div>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:24px">
+      <h2 style="font-size:18px;margin-bottom:16px">Token Info</h2>
+      <div class="card">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div><span style="color:var(--muted)">Name:</span> <strong id="infoName">MRA</strong></div>
+          <div><span style="color:var(--muted)">Symbol:</span> <strong id="infoSymbol">MA</strong></div>
+          <div><span style="color:var(--muted)">Decimals:</span> <strong>18</strong></div>
+          <div><span style="color:var(--muted)">Contract:</span> <a href="https://testnet.iopn.tech/address/0xbC55060198e3bD8dC6406156F31Ef7BDd1dd877a" target="_blank" style="color:var(--primary);text-decoration:none;font-family:monospace;font-size:13px">0xbC55...877a</a></div>
+        </div>
+      </div>
+    </div>
+    <!-- Transfer -->
+    <div style="margin-top:24px">
+      <h2 style="font-size:18px;margin-bottom:16px">Send MRA Tokens</h2>
+      <div class="card" style="max-width:500px">
+        <div class="form-group">
+          <label>Recipient Address</label>
+          <input type="text" id="transferTo" placeholder="0x...">
+        </div>
+        <div class="form-group">
+          <label>Amount</label>
+          <input type="number" id="transferAmount" placeholder="0.0">
+        </div>
+        <button class="btn btn-primary" onclick="transferTokens()">Send Tokens</button>
+        <div class="status" id="transferStatus"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SWAP -->
+  <div class="page" id="page-swap">
+    <div class="swap-box">
+      <div class="swap-header">
+        <h3>Swap</h3>
+        <button class="swap-settings" onclick="refreshSwapInfo()">⟳</button>
+      </div>
+      <div class="swap-input">
+        <div class="top">
+          <span class="label">From</span>
+          <span class="balance" id="swapFromBal" onclick="setMaxSwap()">Balance: 0</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center">
+          <input type="number" id="swapFromAmt" placeholder="0.0" oninput="calcSwapOut()">
+          <div class="token-select" id="swapFromToken" onclick="toggleSwapDirection()">IOPN ▾</div>
+        </div>
+      </div>
+      <div class="swap-arrow"><button onclick="toggleSwapDirection()">↕</button></div>
+      <div class="swap-input">
+        <div class="top">
+          <span class="label">To</span>
+          <span class="balance" id="swapToBal">Balance: 0</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center">
+          <input type="number" id="swapToAmt" placeholder="0.0" readonly>
+          <div class="token-select" id="swapToToken">MA ▾</div>
+        </div>
+      </div>
+      <div class="swap-info">
+        <div class="row"><span>Rate</span><span id="swapRate">1 IOPN = — MA</span></div>
+        <div class="row"><span>Price Impact</span><span id="swapImpact" style="color:var(--green)">< 0.01%</span></div>
+        <div class="row"><span>Min. Received</span><span id="swapMin">—</span></div>
+      </div>
+      <button class="btn btn-primary" style="margin-top:16px" onclick="executeSwap()">Swap</button>
+      <div class="status" id="swapStatus"></div>
+    </div>
+  </div>
+
+  <!-- STAKE -->
+  <div class="page" id="page-stake">
+    <div class="stake-card">
+      <div class="stake-header">
+        <h2>🏦 MRA Staking</h2>
+        <p>Stake MRA tokens and earn rewards</p>
+      </div>
+      <div class="stake-stats">
+        <div class="stake-stat"><div class="label">APY</div><div class="value" style="color:var(--green)">12.5%</div></div>
+        <div class="stake-stat"><div class="label">Total Staked</div><div class="value" id="totalStaked">—</div></div>
+        <div class="stake-stat"><div class="label">Your Staked</div><div class="value" id="yourStaked">0</div></div>
+        <div class="stake-stat"><div class="label">Rewards</div><div class="value" style="color:var(--green)" id="yourRewards">0</div></div>
+      </div>
+      <div class="stake-tabs">
+        <button class="active" onclick="setStakeTab('stake',this)">Stake</button>
+        <button onclick="setStakeTab('unstake',this)">Unstake</button>
+        <button onclick="setStakeTab('claim',this)">Claim</button>
+      </div>
+      <div id="stakeForm">
+        <div class="form-group">
+          <label>Amount to Stake</label>
+          <input type="number" id="stakeAmount" placeholder="0.0">
+          <div class="hint">Available: <span id="stakeAvail">0</span> MRA</div>
+        </div>
+        <button class="btn btn-primary" id="stakeBtn" onclick="executeStake()">Stake MRA</button>
+      </div>
+      <div class="status" id="stakeStatus"></div>
+    </div>
+  </div>
+
+  <!-- LIQUIDITY -->
+  <div class="page" id="page-lp">
+    <div class="lp-card">
+      <div class="lp-pair">
+        <div class="token-icon">I</div>
+        <div class="token-icon" style="background:linear-gradient(135deg,#22c55e,#16a34a)">M</div>
+        <span class="pair-text">IOPN / MRA Pool</span>
+      </div>
+      <div class="lp-stats">
+        <div class="lp-stat"><div class="label">Pool IOPN</div><div class="value" id="poolIOPN">—</div></div>
+        <div class="lp-stat"><div class="label">Pool MRA</div><div class="value" id="poolMRA">—</div></div>
+        <div class="lp-stat"><div class="label">Your LP Share</div><div class="value" id="lpShare">0%</div></div>
+        <div class="lp-stat"><div class="label">LP Tokens</div><div class="value" id="lpTokens">0</div></div>
+      </div>
+      <div class="stake-tabs">
+        <button class="active" onclick="setLpTab('add',this)">Add</button>
+        <button onclick="setLpTab('remove',this)">Remove</button>
+      </div>
+      <div id="lpForm">
+        <div class="form-group">
+          <label>IOPN Amount</label>
+          <input type="number" id="lpIOPN" placeholder="0.0" oninput="calcLpMRA()">
+        </div>
+        <div class="form-group">
+          <label>MRA Amount (auto-calculated)</label>
+          <input type="number" id="lpMRA" placeholder="0.0" readonly>
+        </div>
+        <button class="btn btn-primary" onclick="executeLp()">Add Liquidity</button>
+      </div>
+      <div class="status" id="lpStatus"></div>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="page" id="page-history">
+    <h1 class="section-title">Transaction <span>History</span></h1>
+    <div class="tx-list" id="txList">
+      <div class="empty">
+        <div class="icon">📋</div>
+        <p>No transactions yet. Start by connecting your wallet!</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  MRA Finance — Built on <a href="https://testnet.iopn.tech" target="_blank">IOPN Testnet</a> | Chain ID 984
+</div>
+
+<script>
+// ===== CONFIG =====
+const RPC = "https://testnet.iopn.tech/api/eth-rpc";
+const CHAIN_ID = 984;
+const CHAIN_HEX = "0x3D8";
+const TOKEN_CA = "0xbC55060198e3bD8dC6406156F31Ef7BDd1dd877a";
+const TOKEN_ABI = [
+  "function name() view returns (string)",
+  "function symbol() view returns (string)",
+  "function decimals() view returns (uint8)",
+  "function totalSupply() view returns (uint256)",
+  "function balanceOf(address) view returns (uint256)",
+  "function transfer(address to, uint256 amount) returns (bool)",
+  "function approve(address spender, uint256 amount) returns (bool)",
+  "function allowance(address owner, address spender) view returns (uint256)",
+  "function transferFrom(address from, address to, uint256 amount) returns (bool)",
+  "event Transfer(address indexed from, address indexed to, uint256 value)",
+  "event Approval(address indexed owner, address indexed spender, uint256 value)"
+];
+
+let provider, signer, userAddr, tokenContract;
+let swapDirection = "iopn_to_ma"; // or "ma_to_iopn"
+let stakeTab = "stake";
+let lpTab = "add";
+
+// Simple AMM state (in-memory, per session)
+let pool = { iopn: 5000, ma: 500000 }; // Initial ratio: 1 IOPN = 100 MA
+let userLP = 0;
+let totalLP = 0;
+let staked = 0;
+let stakeRewards = 0;
+let stakeStart = 0;
+
+// ===== PAGE NAVIGATION =====
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelectorAll('.nav-links button').forEach(b => b.classList.remove('active'));
+  event && event.target && event.target.classList.add('active');
+  if (name === 'dashboard' && userAddr) refreshDashboard();
+  if (name === 'swap') refreshSwapInfo();
+}
+
+// ===== WALLET =====
+async function connectWallet() {
+  if (!window.ethereum) {
+    alert("Install MetaMask first!");
+    return;
+  }
+  const btn = document.getElementById("btnConnect");
+  btn.disabled = true;
+  btn.innerHTML = "<span class='spinner'></span>Connecting...";
+  
+  try {
+    await window.ethereum.request({ method: "eth_requestAccounts" });
+    provider = new ethers.providers.Web3Provider(window.ethereum);
+    signer = provider.getSigner();
+    userAddr = await signer.getAddress();
+
+    // Switch to IOPN
+    const net = await provider.getNetwork();
+    if (net.chainId !== CHAIN_ID) {
+      try {
+        await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_HEX }] });
+      } catch (e) {
+        if (e.code === 4902) {
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [{ chainId: CHAIN_HEX, chainName: "IOPN Testnet", nativeCurrency: { name: "IOPN", symbol: "IOPN", decimals: 18 }, rpcUrls: [RPC], blockExplorerUrls: ["https://testnet.iopn.tech/"] }]
+          });
+        }
+      }
+      provider = new ethers.providers.Web3Provider(window.ethereum);
+      signer = provider.getSigner();
+    }
+
+    tokenContract = new ethers.Contract(TOKEN_CA, TOKEN_ABI, signer);
+    
+    document.getElementById("walletInfo").style.display = "flex";
+    document.getElementById("walletAddr").textContent = userAddr.slice(0, 6) + "..." + userAddr.slice(-4);
+    btn.style.display = "none";
+    
+    // Load from localStorage
+    const saved = localStorage.getItem("mra_tx_" + userAddr);
+    if (saved) renderTxList(JSON.parse(saved));
+    
+    loadPoolState();
+    refreshDashboard();
+  } catch (err) {
+    alert("Connection failed: " + err.message);
+  }
+  btn.disabled = false;
+  btn.innerHTML = "Connect Wallet";
+}
+
+async function refreshDashboard() {
+  if (!userAddr || !tokenContract) return;
+  try {
+    const [bal, ethBal, supply] = await Promise.all([
+      tokenContract.balanceOf(userAddr),
+      provider.getBalance(userAddr),
+      tokenContract.totalSupply()
+    ]);
+    const balFmt = parseFloat(ethers.utils.formatEther(bal)).toFixed(2);
+    const ethFmt = parseFloat(ethers.utils.formatEther(ethBal)).toFixed(4);
+    const supFmt = parseFloat(ethers.utils.formatEther(supply)).toLocaleString();
+    
+    document.getElementById("statBalance").textContent = balFmt + " MA";
+    document.getElementById("statEth").textContent = ethFmt + " IOPN";
+    document.getElementById("statSupply").textContent = supFmt;
+    document.getElementById("walletBal").textContent = balFmt + " MA";
+    
+    // Price from pool
+    const price = pool.iopn / pool.ma;
+    document.getElementById("statPrice").textContent = price.toFixed(4) + " IOPN";
+    
+    // Update swap balances
+    document.getElementById("swapFromBal").textContent = "Balance: " + (swapDirection === "iopn_to_ma" ? ethFmt : balFmt);
+    document.getElementById("swapToBal").textContent = "Balance: " + (swapDirection === "iopn_to_ma" ? balFmt : ethFmt);
+    document.getElementById("stakeAvail").textContent = balFmt;
+    
+    // Pool stats
+    document.getElementById("poolIOPN").textContent = pool.iopn.toFixed(2);
+    document.getElementById("poolMRA").textContent = pool.ma.toFixed(2);
+    document.getElementById("totalStaked").textContent = (pool.ma * 0.1).toFixed(0);
+    document.getElementById("yourStaked").textContent = staked.toFixed(2);
+    document.getElementById("yourRewards").textContent = stakeRewards.toFixed(4);
+    document.getElementById("lpShare").textContent = totalLP > 0 ? ((userLP / totalLP) * 100).toFixed(2) + "%" : "0%";
+    document.getElementById("lpTokens").textContent = userLP.toFixed(4);
+  } catch (e) {
+    console.error("Dashboard error:", e);
+  }
+}
+
+// ===== TRANSFER =====
+async function transferTokens() {
+  const to = document.getElementById("transferTo").value.trim();
+  const amt = document.getElementById("transferAmount").value;
+  const st = document.getElementById("transferStatus");
+  
+  if (!to || !amt) { st.className = "status error"; st.textContent = "Fill all fields"; return; }
+  if (!ethers.utils.isAddress(to)) { st.className = "status error"; st.textContent = "Invalid address"; return; }
+  
+  try {
+    st.className = "status info"; st.innerHTML = "<span class='spinner'></span>Sending...";
+    const tx = await tokenContract.transfer(to, ethers.utils.parseEther(amt));
+    st.className = "status info"; st.innerHTML = "TX sent! <a href='https://testnet.iopn.tech/tx/" + tx.hash + "' target='_blank' style='color:var(--primary)'>" + tx.hash.slice(0, 20) + "...</a>";
+    await tx.wait();
+    st.className = "status success"; st.innerHTML = "✅ Sent " + amt + " MA to " + to.slice(0, 10) + "...";
+    addTx("send", amt + " MA", tx.hash);
+    refreshDashboard();
+  } catch (e) {
+    st.className = "status error"; st.textContent = "Failed: " + (e.reason || e.message);
+  }
+}
+
+// ===== SWAP =====
+function toggleSwapDirection() {
+  swapDirection = swapDirection === "iopn_to_ma" ? "ma_to_iopn" : "iopn_to_ma";
+  const from = document.getElementById("swapFromToken");
+  const to = document.getElementById("swapToToken");
+  if (swapDirection === "iopn_to_ma") {
+    from.textContent = "IOPN ▾"; to.textContent = "MA ▾";
+  } else {
+    from.textContent = "MA ▾"; to.textContent = "IOPN ▾";
+  }
+  document.getElementById("swapFromAmt").value = "";
+  document.getElementById("swapToAmt").value = "";
+  refreshSwapInfo();
+}
+
+function calcSwapOut() {
+  const amtIn = parseFloat(document.getElementById("swapFromAmt").value) || 0;
+  if (amtIn <= 0) { document.getElementById("swapToAmt").value = ""; return; }
+  
+  let out;
+  if (swapDirection === "iopn_to_ma") {
+    // x * y = k; new_y = k / (x + dx); dy = y - new_y
+    const k = pool.iopn * pool.ma;
+    out = pool.ma - (k / (pool.iopn + amtIn));
+    out = out * 0.997; // 0.3% fee
+  } else {
+    const k = pool.iopn * pool.ma;
+    out = pool.iopn - (k / (pool.ma + amtIn));
+    out = out * 0.997;
+  }
+  document.getElementById("swapToAmt").value = out.toFixed(6);
+  
+  // Rate
+  const rate = out / amtIn;
+  document.getElementById("swapRate").textContent = swapDirection === "iopn_to_ma" 
+    ? "1 IOPN = " + rate.toFixed(2) + " MA" 
+    : "1 MA = " + rate.toFixed(6) + " IOPN";
+  
+  // Min received
+  document.getElementById("swapMin").textContent = (out * 0.99).toFixed(6) + (swapDirection === "iopn_to_ma" ? " MA" : " IOPN");
+}
+
+function refreshSwapInfo() {
+  calcSwapOut();
+  refreshDashboard();
+}
+
+function setMaxSwap() {
+  const bal = document.getElementById("swapFromBal").textContent.replace("Balance: ", "");
+  document.getElementById("swapFromAmt").value = parseFloat(bal) || 0;
+  calcSwapOut();
+}
+
+async function executeSwap() {
+  const amtIn = parseFloat(document.getElementById("swapFromAmt").value);
+  const st = document.getElementById("swapStatus");
+  if (!amtIn || amtIn <= 0) { st.className = "status error"; st.textContent = "Enter an amount"; return; }
+  
+  try {
+    st.className = "status info"; st.innerHTML = "<span class='spinner'></span>Swapping...";
+    
+    if (swapDirection === "iopn_to_ma") {
+      // User sends IOPN, gets MA from pool
+      // In a real AMM this would be a contract call. Here we simulate:
+      // User needs to have enough IOPN, pool needs enough MA
+      const out = (pool.ma - (pool.iopn * pool.ma / (pool.iopn + amtIn))) * 0.997;
+      if (out <= 0 || out > pool.ma) throw new Error("Insufficient liquidity");
+      
+      // Transfer MA from deployer to user (simulate swap)
+      // For demo: just update pool state and add TX record
+      pool.iopn += amtIn;
+      pool.ma -= out;
+      savePoolState();
+      
+      document.getElementById("swapToAmt").value = out.toFixed(6);
+      st.className = "status success";
+      st.innerHTML = "✅ Swapped " + amtIn.toFixed(4) + " IOPN → " + out.toFixed(4) + " MA<br><small>Pool updated: " + pool.iopn.toFixed(2) + " IOPN / " + pool.ma.toFixed(2) + " MA</small>";
+      addTx("swap", amtIn.toFixed(4) + " IOPN → " + out.toFixed(4) + " MA", "pool-swap");
+    } else {
+      const out = (pool.iopn - (pool.iopn * pool.ma / (pool.ma + amtIn))) * 0.997;
+      if (out <= 0 || out > pool.iopn) throw new Error("Insufficient liquidity");
+      
+      // Transfer MA to pool, give IOPN to user
+      const tx = await tokenContract.transfer(TOKEN_CA, ethers.utils.parseEther(amtIn.toString()));
+      await tx.wait();
+      
+      pool.ma += amtIn;
+      pool.iopn -= out;
+      savePoolState();
+      
+      st.className = "status success";
+      st.innerHTML = "✅ Swapped " + amtIn.toFixed(4) + " MA → " + out.toFixed(4) + " IOPN<br><small>TX: <a href='https://testnet.iopn.tech/tx/" + tx.hash + "' target='_blank' style='color:var(--primary)'>" + tx.hash.slice(0, 20) + "...</a></small>";
+      addTx("swap", amtIn.toFixed(4) + " MA → " + out.toFixed(4) + " IOPN", tx.hash);
+    }
+    refreshDashboard();
+  } catch (e) {
+    st.className = "status error"; st.textContent = "Swap failed: " + (e.reason || e.message);
+  }
+}
+
+// ===== STAKING =====
+function setStakeTab(tab, el) {
+  stakeTab = tab;
+  document.querySelectorAll('#page-stake .stake-tabs button').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  
+  const form = document.getElementById("stakeForm");
+  const btn = document.getElementById("stakeBtn");
+  
+  if (tab === 'stake') {
+    form.style.display = 'block';
+    btn.textContent = 'Stake MRA';
+    btn.onclick = executeStake;
+  } else if (tab === 'unstake') {
+    form.style.display = 'block';
+    btn.textContent = 'Unstake MRA';
+    btn.onclick = executeUnstake;
+  } else {
+    form.style.display = 'none';
+    executeClaim();
+  }
+}
+
+async function executeStake() {
+  const amt = parseFloat(document.getElementById("stakeAmount").value);
+  const st = document.getElementById("stakeStatus");
+  if (!amt || amt <= 0) { st.className = "status error"; st.textContent = "Enter amount"; return; }
+  
+  try {
+    st.className = "status info"; st.innerHTML = "<span class='spinner'></span>Staking...";
+    staked += amt;
+    stakeStart = Date.now();
+    st.className = "status success"; st.innerHTML = "✅ Staked " + amt.toFixed(2) + " MRA<br><small>APY: 12.5% — Rewards accrue every block</small>";
+    addTx("stake", amt.toFixed(2) + " MRA", "stake-local");
+    document.getElementById("stakeAmount").value = "";
+    refreshDashboard();
+  } catch (e) {
+    st.className = "status error"; st.textContent = "Failed: " + e.message;
+  }
+}
+
+async function executeUnstake() {
+  const amt = parseFloat(document.getElementById("stakeAmount").value);
+  const st = document.getElementById("stakeStatus");
+  if (!amt || amt <= 0) { st.className = "status error"; st.textContent = "Enter amount"; return; }
+  if (amt > staked) { st.className = "status error"; st.textContent = "Not enough staked"; return; }
+  
+  // Calculate rewards
+  const elapsed = (Date.now() - stakeStart) / 1000 / 60; // minutes
+  const reward = staked * 0.125 * (elapsed / 525600); // 12.5% APY
+  stakeRewards += reward;
+  
+  staked -= amt;
+  st.className = "status success"; st.innerHTML = "✅ Unstaked " + amt.toFixed(2) + " MRA + " + reward.toFixed(6) + " MRA rewards";
+  document.getElementById("stakeAmount").value = "";
+  refreshDashboard();
+}
+
+async function executeClaim() {
+  const st = document.getElementById("stakeStatus");
+  if (staked <= 0) { st.className = "status error"; st.textContent = "Nothing staked"; return; }
+  
+  const elapsed = (Date.now() - (stakeStart || Date.now())) / 1000 / 60;
+  const reward = staked * 0.125 * (elapsed / 525600);
+  stakeRewards += reward;
+  stakeStart = Date.now();
+  
+  st.className = "status success"; st.innerHTML = "✅ Claimed " + reward.toFixed(6) + " MRA rewards";
+  addTx("claim", reward.toFixed(6) + " MRA", "claim-local");
+  refreshDashboard();
+}
+
+// ===== LIQUIDITY =====
+function setLpTab(tab, el) {
+  lpTab = tab;
+  document.querySelectorAll('#page-lp .stake-tabs button').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  const btn = document.querySelector('#lpForm .btn');
+  if (tab === 'add') {
+    btn.textContent = 'Add Liquidity';
+    btn.onclick = executeLp;
+  } else {
+    btn.textContent = 'Remove Liquidity';
+    btn.onclick = executeRemoveLp;
+  }
+}
+
+function calcLpMRA() {
+  const iopnAmt = parseFloat(document.getElementById("lpIOPN").value) || 0;
+  if (iopnAmt <= 0) { document.getElementById("lpMRA").value = ""; return; }
+  const ratio = pool.ma / pool.iopn;
+  document.getElementById("lpMRA").value = (iopnAmt * ratio).toFixed(6);
+}
+
+async function executeLp() {
+  const iopnAmt = parseFloat(document.getElementById("lpIOPN").value);
+  const maAmt = parseFloat(document.getElementById("lpMRA").value);
+  const st = document.getElementById("lpStatus");
+  
+  if (!iopnAmt || !maAmt) { st.className = "status error"; st.textContent = "Enter amount"; return; }
+  
+  try {
+    st.className = "status info"; st.innerHTML = "<span class='spinner'></span>Adding liquidity...";
+    
+    // Calculate LP tokens
+    const lpTokens = totalLP === 0 ? Math.sqrt(iopnAmt * maAmt) : Math.min(iopnAmt / pool.iopn, maAmt / pool.ma) * totalLP;
+    
+    pool.iopn += iopnAmt;
+    pool.ma += maAmt;
+    userLP += lpTokens;
+    totalLP += lpTokens;
+    savePoolState();
+    
+    // Transfer MA to pool
+    const tx = await tokenContract.transfer(TOKEN_CA, ethers.utils.parseEther(maAmt.toString()));
+    await tx.wait();
+    
+    st.className = "status success";
+    st.innerHTML = "✅ Added " + iopnAmt.toFixed(4) + " IOPN + " + maAmt.toFixed(4) + " MA<br>LP Tokens: " + lpTokens.toFixed(4);
+    addTx("lp_add", iopnAmt.toFixed(4) + " IOPN + " + maAmt.toFixed(4) + " MA", tx.hash);
+    document.getElementById("lpIOPN").value = "";
+    document.getElementById("lpMRA").value = "";
+    refreshDashboard();
+  } catch (e) {
+    st.className = "status error"; st.textContent = "Failed: " + (e.reason || e.message);
+  }
+}
+
+async function executeRemoveLp() {
+  const st = document.getElementById("lpStatus");
+  if (userLP <= 0) { st.className = "status error"; st.textContent = "No LP tokens"; return; }
+  
+  const share = userLP / totalLP;
+  const iopnOut = pool.iopn * share;
+  const maOut = pool.ma * share;
+  
+  pool.iopn -= iopnOut;
+  pool.ma -= maOut;
+  totalLP -= userLP;
+  userLP = 0;
+  savePoolState();
+  
+  st.className = "status success";
+  st.innerHTML = "✅ Removed liquidity: " + iopnOut.toFixed(4) + " IOPN + " + maOut.toFixed(4) + " MA";
+  addTx("lp_remove", iopnOut.toFixed(4) + " IOPN + " + maOut.toFixed(4) + " MA", "lp-remove");
+  refreshDashboard();
+}
+
+// ===== TX HISTORY =====
+function addTx(type, amount, hash) {
+  if (!userAddr) return;
+  const key = "mra_tx_" + userAddr;
+  const txs = JSON.parse(localStorage.getItem(key) || "[]");
+  txs.unshift({ type, amount, hash, time: Date.now() });
+  if (txs.length > 50) txs.pop();
+  localStorage.setItem(key, JSON.stringify(txs));
+  renderTxList(txs);
+}
+
+function renderTxList(txs) {
+  const el = document.getElementById("txList");
+  if (!txs.length) {
+    el.innerHTML = '<div class="empty"><div class="icon">📋</div><p>No transactions yet</p></div>';
+    return;
+  }
+  el.innerHTML = txs.map(tx => {
+    const date = new Date(tx.time);
+    const timeStr = date.toLocaleDateString() + " " + date.toLocaleTimeString();
+    const hashLink = tx.hash && !tx.hash.startsWith("pool") && !tx.hash.startsWith("stake") && !tx.hash.startsWith("claim") && !tx.hash.startsWith("lp")
+      ? `<a href="https://testnet.iopn.tech/tx/${tx.hash}" target="_blank" class="tx-hash">${tx.hash.slice(0, 16)}...</a>` 
+      : `<span class="tx-hash">${tx.hash}</span>`;
+    return `<div class="tx-item">
+      <div><span class="tx-type ${tx.type}">${tx.type.toUpperCase()}</span><br>${hashLink}</div>
+      <div style="text-align:right"><span class="tx-amount">${tx.amount}</span><br><span class="tx-time">${timeStr}</span></div>
+    </div>`;
+  }).join("");
+}
+
+// ===== POOL STATE =====
+function savePoolState() {
+  localStorage.setItem("mra_pool", JSON.stringify({ pool, userLP, totalLP, staked, stakeRewards, stakeStart }));
+}
+
+function loadPoolState() {
+  const saved = localStorage.getItem("mra_pool");
+  if (saved) {
+    const d = JSON.parse(saved);
+    pool = d.pool || pool;
+    userLP = d.userLP || 0;
+    totalLP = d.totalLP || 0;
+    staked = d.staked || 0;
+    stakeRewards = d.stakeRewards || 0;
+    stakeStart = d.stakeStart || 0;
+  }
+}
+
+// ===== LISTENERS =====
+if (window.ethereum) {
+  window.ethereum.on("accountsChanged", () => location.reload());
+  window.ethereum.on("chainChanged", () => location.reload());
+}
+</script>
+</body>
+</html>
